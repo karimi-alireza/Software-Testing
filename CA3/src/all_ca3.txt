@@ -1,0 +1,449 @@
+﻿=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\config\ElevatorConfiguration.java ===
+package edu.course.elevator.config;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Properties;
+
+public class ElevatorConfiguration {
+    public Properties load() throws IOException {
+        Properties properties = new Properties();
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream("elevator.properties")) {
+            if (input == null) throw new IOException("elevator.properties not found");
+            properties.load(input);
+        }
+        return properties;
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\config\ElevatorFactory.java ===
+package edu.course.elevator.config;
+
+import edu.course.elevator.events.ElevatorEventPublisher;
+import edu.course.elevator.hardware.*;
+import edu.course.elevator.model.Elevator;
+import edu.course.elevator.service.ElevatorService;
+
+import java.io.IOException;
+import java.util.Properties;
+
+
+public class ElevatorFactory {
+    public ElevatorService createService() throws IOException {
+        Properties config = new ElevatorConfiguration().load();
+        int initialFloor = Integer.parseInt(config.getProperty("initial.floor", "1"));
+        Elevator elevator = new Elevator(initialFloor, 0, 10);
+        Motor motor;
+        if ("legacy".equalsIgnoreCase(config.getProperty("motor.type", "legacy")))
+            motor = new LegacyMotorAdapter(new LegacyLiftMotor());
+        else
+            motor = new RecordingMotor();
+        SimpleDoor door = new SimpleDoor();
+        InMemoryFloorSensor sensor = new InMemoryFloorSensor(initialFloor);
+        return new ElevatorService(elevator, motor, door, sensor, new ElevatorEventPublisher());
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\events\ElevatorEventListener.java ===
+package edu.course.elevator.events;
+
+public interface ElevatorEventListener {
+    void onEvent(String event);
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\events\ElevatorEventPublisher.java ===
+package edu.course.elevator.events;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class ElevatorEventPublisher {
+    private final List<ElevatorEventListener> listeners = new ArrayList<>();
+
+    public void subscribe(ElevatorEventListener listener) {
+        listeners.add(listener);
+    }
+
+    public void publish(String event) {
+        for (ElevatorEventListener listener : listeners) listener.onEvent(event);
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\hardware\DoorOpener.java ===
+package edu.course.elevator.hardware;
+
+public interface DoorOpener {
+    void open();
+
+    void close();
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\hardware\DoorStatusReader.java ===
+package edu.course.elevator.hardware;
+
+public interface DoorStatusReader {
+    boolean isOpen();
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\hardware\FloorSensor.java ===
+package edu.course.elevator.hardware;
+
+public interface FloorSensor {
+    int readCurrentFloor();
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\hardware\InMemoryFloorSensor.java ===
+package edu.course.elevator.hardware;
+
+public class InMemoryFloorSensor implements FloorSensor {
+    private int floor;
+
+    public InMemoryFloorSensor(int initialFloor) {
+        floor = initialFloor;
+    }
+
+    public void setFloor(int floor) {
+        this.floor = floor;
+    }
+
+    @Override
+    public int readCurrentFloor() {
+        return floor;
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\hardware\LegacyLiftMotor.java ===
+package edu.course.elevator.hardware;
+
+public class LegacyLiftMotor {
+    private int lastSelectedFloor = 1;
+
+    public void selectDestinationAndStart(int destination) {
+        lastSelectedFloor = destination;
+    }
+
+    public int getLastSelectedFloor() {
+        return lastSelectedFloor;
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\hardware\LegacyMotorAdapter.java ===
+package edu.course.elevator.hardware;
+
+public class LegacyMotorAdapter implements Motor {
+    private final LegacyLiftMotor legacyMotor;
+
+    public LegacyMotorAdapter(LegacyLiftMotor legacyMotor) {
+        this.legacyMotor = legacyMotor;
+    }
+
+    @Override
+    public void moveTo(int floor) {
+        legacyMotor.selectDestinationAndStart(floor);
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\hardware\Motor.java ===
+package edu.course.elevator.hardware;
+
+public interface Motor {
+    void moveTo(int floor);
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\hardware\RecordingMotor.java ===
+package edu.course.elevator.hardware;
+
+public class RecordingMotor implements Motor {
+    private int lastDestination = -1;
+
+    @Override
+    public void moveTo(int floor) {
+        lastDestination = floor;
+    }
+
+    public int getLastDestination() {
+        return lastDestination;
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\hardware\SimpleDoor.java ===
+package edu.course.elevator.hardware;
+
+public class SimpleDoor implements DoorOpener, DoorStatusReader {
+    private boolean open;
+
+    @Override
+    public void open() {
+        open = true;
+    }
+
+    @Override
+    public void close() {
+        open = false;
+    }
+
+    @Override
+    public boolean isOpen() {
+        return open;
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\model\Elevator.java ===
+package edu.course.elevator.model;
+
+public class Elevator {
+    private int currentFloor;
+    private final int minFloor;
+    private final int maxFloor;
+    private ElevatorState state = ElevatorState.IDLE;
+
+    public Elevator(int currentFloor, int minFloor, int maxFloor) {
+        if (minFloor > maxFloor || currentFloor < minFloor || currentFloor > maxFloor)
+            throw new IllegalArgumentException("Invalid floor configuration");
+        this.currentFloor = currentFloor;
+        this.minFloor = minFloor;
+        this.maxFloor = maxFloor;
+    }
+
+    public int getCurrentFloor() {
+        return currentFloor;
+    }
+
+    public int getMinFloor() {
+        return minFloor;
+    }
+
+    public int getMaxFloor() {
+        return maxFloor;
+    }
+
+    public ElevatorState getState() {
+        return state;
+    }
+
+    public void setState(ElevatorState state) {
+        this.state = state;
+    }
+
+    public void moveTo(int floor) {
+        if (floor < minFloor || floor > maxFloor) throw new IllegalArgumentException("Floor out of range");
+        currentFloor = floor;
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\model\ElevatorState.java ===
+package edu.course.elevator.model;
+
+public enum ElevatorState {IDLE, MOVING, DOOR_OPEN}
+=== E:\UT\Software-Testing\CA3\src\main\java\edu\course\elevator\service\ElevatorService.java ===
+package edu.course.elevator.service;
+
+import edu.course.elevator.events.ElevatorEventPublisher;
+import edu.course.elevator.hardware.DoorOpener;
+import edu.course.elevator.hardware.FloorSensor;
+import edu.course.elevator.hardware.Motor;
+import edu.course.elevator.model.Elevator;
+import edu.course.elevator.model.ElevatorState;
+
+public class ElevatorService {
+    private final Elevator elevator;
+    private final Motor motor;
+    private final DoorOpener door;
+    private final FloorSensor sensor;
+    private final ElevatorEventPublisher events;
+
+    public ElevatorService(Elevator elevator, Motor motor, DoorOpener door,
+                           FloorSensor sensor, ElevatorEventPublisher events) {
+        this.elevator = elevator;
+        this.motor = motor;
+        this.door = door;
+        this.sensor = sensor;
+        this.events = events;
+    }
+
+    public void moveTo(int destination) {
+        if (door instanceof edu.course.elevator.hardware.DoorStatusReader status && status.isOpen())
+            throw new IllegalStateException("Close the door before moving");
+        if (destination < elevator.getMinFloor() || destination > elevator.getMaxFloor())
+            throw new IllegalArgumentException("Floor out of range");
+        elevator.setState(ElevatorState.MOVING);
+        motor.moveTo(destination);
+        elevator.moveTo(destination);
+        events.publish("ARRIVED:" + destination);
+        elevator.setState(ElevatorState.IDLE);
+    }
+
+    public void openDoor() {
+        door.open();
+        elevator.setState(ElevatorState.DOOR_OPEN);
+        events.publish("DOOR_OPENED");
+    }
+
+    public void closeDoor() {
+        door.close();
+        elevator.setState(ElevatorState.IDLE);
+        events.publish("DOOR_CLOSED");
+    }
+
+    public int getCurrentFloor() {
+        return sensor.readCurrentFloor();
+    }
+
+    public Elevator getElevator() {
+        return elevator;
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\main\resources\elevator.properties ===
+initial.floor=1
+motor.type=legacy
+=== E:\UT\Software-Testing\CA3\src\test\java\edu\course\elevator\ElevatorServiceTest.java ===
+package edu.course.elevator;
+
+import edu.course.elevator.events.ElevatorEventPublisher;
+import edu.course.elevator.hardware.InMemoryFloorSensor;
+import edu.course.elevator.hardware.RecordingMotor;
+import edu.course.elevator.hardware.SimpleDoor;
+import edu.course.elevator.model.Elevator;
+import edu.course.elevator.model.ElevatorState;
+import edu.course.elevator.service.ElevatorService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ElevatorServiceTest {
+    private Elevator elevator;
+    private RecordingMotor motor;
+    private SimpleDoor door;
+    private InMemoryFloorSensor sensor;
+    private ElevatorEventPublisher publisher;
+    private List<String> receivedEvents;
+    private ElevatorService service;
+
+    @BeforeEach
+    void setUp() {
+        elevator = new Elevator(1, 0, 10);
+        motor = new RecordingMotor();
+        door = new SimpleDoor();
+        sensor = new InMemoryFloorSensor(1);
+        publisher = new ElevatorEventPublisher();
+        receivedEvents = new ArrayList<>();
+        publisher.subscribe(receivedEvents::add);
+        service = new ElevatorService(elevator, motor, door, sensor, publisher);
+    }
+
+    @Test
+    void testMoveOpenCloseAndNotifyEverything() {
+        service.moveTo(4);
+        assertEquals(4, elevator.getCurrentFloor());
+        assertEquals(4, motor.getLastDestination());
+        assertEquals(ElevatorState.IDLE, elevator.getState());
+        assertTrue(receivedEvents.contains("ARRIVED:4"));
+
+        service.openDoor();
+        assertTrue(door.isOpen());
+        assertEquals(ElevatorState.DOOR_OPEN, elevator.getState());
+        assertTrue(receivedEvents.contains("DOOR_OPENED"));
+
+        service.closeDoor();
+        assertFalse(door.isOpen());
+        assertEquals(ElevatorState.IDLE, elevator.getState());
+        assertTrue(receivedEvents.contains("DOOR_CLOSED"));
+    }
+
+    @Test
+    void testMoveToFloorFromFixtureFile() throws Exception {
+        var stream = getClass().getClassLoader().getResourceAsStream("floors.csv");
+        assertNotNull(stream);
+        String firstDataLine;
+        try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(stream))) {
+            firstDataLine = reader.lines().filter(line -> !line.startsWith("#")).findFirst().orElseThrow();
+        }
+        int floor = Integer.parseInt(firstDataLine.split(",")[0].trim());
+        service.moveTo(floor);
+        assertEquals(floor, elevator.getCurrentFloor());
+    }
+
+    @Test
+    void testMoveToHardCodedFloor() {
+        service.moveTo(7);
+        assertEquals(7, elevator.getCurrentFloor());
+    }
+
+    @Test
+    void testSensorReadingWithConditionalVerification() {
+        int observedFloor = service.getCurrentFloor();
+        if (observedFloor == 1) {
+            assertEquals(1, observedFloor);
+        } else {
+            assertEquals(0, observedFloor);
+        }
+    }
+
+    @Test
+    void testSeveralDestinationsInOneMethod() {
+        assertEquals(2, moveAndRead(2));
+        assertEquals(6, moveAndRead(6));
+        assertEquals(9, moveAndRead(9));
+    }
+
+    private int moveAndRead(int floor) {
+        service.moveTo(floor);
+        return elevator.getCurrentFloor();
+    }
+
+    @Test
+    void testRejectsOutOfRangeFloor() {
+        assertThrows(IllegalArgumentException.class, () -> service.moveTo(11));
+    }
+
+    @Test
+    void testDoorMustBeClosedBeforeMoving() {
+        service.openDoor();
+        assertThrows(IllegalStateException.class, () -> service.moveTo(3));
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\test\java\edu\course\elevator\FactoryTest.java ===
+package edu.course.elevator;
+
+import edu.course.elevator.config.ElevatorFactory;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class FactoryTest {
+    @Test
+    void factoryBuildsAWorkingElevatorService() throws Exception {
+        var service = new ElevatorFactory().createService();
+        service.moveTo(6);
+        assertEquals(6, service.getElevator().getCurrentFloor());
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\test\java\edu\course\elevator\LegacyPanelTest.java ===
+package edu.course.elevator;
+
+import edu.course.elevator.hardware.LegacyLiftMotor;
+import edu.course.elevator.hardware.LegacyMotorAdapter;
+import edu.course.elevator.hardware.Motor;
+import edu.course.elevator.hardware.RecordingMotor;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class LegacyPanelTest {
+    @Test
+    void testLegacyMotorAdapterMovesToRequestedFloor() {
+        LegacyLiftMotor vendorMotor = new LegacyLiftMotor();
+        Motor motor = new LegacyMotorAdapter(vendorMotor);
+        motor.moveTo(8);
+        assertEquals(8, vendorMotor.getLastSelectedFloor());
+    }
+
+    @Test
+    void testRecordingMotorMovesToRequestedFloor() {
+        RecordingMotor motor = new RecordingMotor();
+        motor.moveTo(3);
+        assertEquals(3, motor.getLastDestination());
+    }
+
+    @Test
+    void testAnotherRecordingMotorScenario() {
+        RecordingMotor motor = new RecordingMotor();
+        motor.moveTo(5);
+        assertEquals(5, motor.getLastDestination());
+    }
+}
+=== E:\UT\Software-Testing\CA3\src\test\resources\floors.csv ===
+# floor fixture used by a test
+1, lobby
+3, office
+5, cafeteria
