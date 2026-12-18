@@ -44,7 +44,17 @@ describe('fetchTitleDetails', () => {
         await expect(fetchTitleDetails('arrival', fetch)).rejects.toBe(failure);
     });
 
-    test.each(['', null, undefined, 42, {}])('rejects id %p before sending a request', async (id) => {
+    test('propagates a JSON parsing failure even after a successful HTTP response', async () => {
+        const failure = new SyntaxError('Invalid JSON');
+        const json = jest.fn().mockRejectedValue(failure);
+        const fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json });
+
+        await expect(fetchTitleDetails('arrival', fetch)).rejects.toBe(failure);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(json).toHaveBeenCalledTimes(1);
+    });
+
+    test.each(['', '   ', null, undefined, 42, {}])('rejects id %p before sending a request', async (id) => {
         const fetch = jest.fn();
 
         await expect(fetchTitleDetails(id, fetch)).rejects.toThrow('A title id is required.');

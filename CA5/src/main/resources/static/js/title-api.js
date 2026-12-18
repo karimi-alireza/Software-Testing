@@ -1,8 +1,8 @@
 (function (root) {
     async function fetchTitleDetails(titleId, fetchImplementation) {
+        if (typeof titleId !== 'string' || !titleId.trim()) throw new Error('A title id is required.');
         const request = fetchImplementation || (typeof fetch === 'function' ? fetch : null);
         if (!request) throw new Error('Fetch is not available in this environment.');
-        if (!titleId || typeof titleId !== 'string') throw new Error('A title id is required.');
 
         const response = await request('/api/titles/' + encodeURIComponent(titleId), {
             headers: { Accept: 'application/json' }

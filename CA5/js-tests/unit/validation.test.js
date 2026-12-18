@@ -19,15 +19,19 @@ describe('validateRegistration', () => {
     const emailError = 'Please enter a valid email address.';
     const passwordError = 'Password must contain at least 8 characters.';
 
-    test('accepts a complete form at the eight-character password boundary', () => {
-        expect(validateRegistration(validForm)).toEqual({ isValid: true, errors: [] });
+    test.each([
+        [7, { isValid: false, errors: [passwordError] }],
+        [8, { isValid: true, errors: [] }],
+        [9, { isValid: true, errors: [] }]
+    ])('validates a %i-character password at the minimum length boundary', (length, expected) => {
+        const form = { ...validForm, password: 'a'.repeat(length) };
+        expect(validateRegistration(form)).toEqual(expected);
     });
 
     test.each([
         ['empty name', { displayName: '' }, nameError],
         ['whitespace-only name', { displayName: '   ' }, nameError],
-        ['invalid email', { email: 'sam.example.com' }, emailError],
-        ['seven-character password', { password: '1234567' }, passwordError]
+        ['invalid email', { email: 'sam.example.com' }, emailError]
     ])('reports a single error for %s', (_, changes, error) => {
         expect(validateRegistration({ ...validForm, ...changes })).toEqual({
             isValid: false,

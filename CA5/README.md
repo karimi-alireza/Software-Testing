@@ -10,10 +10,22 @@ All application data is stored in Java collections in memory. There is **no data
 
 - JDK 21 or newer
 - Node.js 22, 24 or 26+ and npm (tested with Node.js 24)
-- Internet access for the first Maven build and `npm install`, so dependencies can be downloaded
-- A modern browser for manually inspecting the application; Cypress uses its bundled Electron browser by default
+- Internet access on the first run to download Maven, npm packages and the Cypress binary
+- A modern browser for manual checks. Cypress uses its bundled Electron browser by default.
 
-Maven Wrapper scripts are included; a separate Maven installation is not required.
+Use the included Maven Wrapper. From `CA5/`, check the active runtimes with `./mvnw -v` (Windows `.\mvnw.cmd -v`) and `node -v`. The verified setup uses JDK 23 and Node 24.
+
+### Selecting runtimes on macOS
+
+If Maven finds JDK 17, select an installed JDK 21 or newer in the terminal running Maven.
+
+```bash
+export JAVA_HOME="$(/usr/libexec/java_home -v '21+')"
+export PATH="$JAVA_HOME/bin:$PATH"
+./mvnw -v
+```
+
+If `node -v` reports Node 23, select Node 24 in the terminal running npm. With nvm, run `nvm install 24` once and `nvm use 24` in each new terminal. With Homebrew's `node@24` installed, use `export PATH="$(brew --prefix node@24)/bin:$PATH"`. Check `node -v` again before installing packages.
 
 ## Run the application
 
@@ -47,7 +59,7 @@ Run the architecture tests from the project root:
 ./mvnw test
 ```
 
-The four ArchUnit rules cover layer dependencies, repository names, controller placement and service field injection. They run under JUnit 5 in:
+The four ArchUnit rules cover layer dependencies, repository names, controller placement and service field injection. After renaming or moving Java classes, run `./mvnw clean test` to remove stale bytecode. The rules run under JUnit 5 in:
 
 ```text
 src/test/java/com/example/screenlog/architecture/ArchitectureTest.java
@@ -55,16 +67,17 @@ src/test/java/com/example/screenlog/architecture/ArchitectureTest.java
 
 ## JavaScript and React tests
 
-Install dependencies once from the project root:
+Install the locked dependencies from `CA5/` with `npm ci` for a clean checkout. The assignment's installation command also works.
 
 ```bash
 npm install
 ```
 
-Run all Jest tests:
+Run all 39 Jest tests, including the snapshot. Use the second command to print coverage and require an existing snapshot.
 
 ```bash
 npm test
+npm test -- --ci --coverage --coverageReporters=text
 ```
 
 Run only the plain JavaScript unit tests:
@@ -79,7 +92,7 @@ Run React Testing Library and Snapshot tests:
 npm run test:react
 ```
 
-The tests in `js-tests/unit/` cover registration and the title API with an injected fetch mock. The React tests exercise `js/react/LoginForm.jsx`. Review changes to the rendered form before regenerating its [Jest snapshot](js-tests/react/__snapshots__/LoginForm.snapshot.test.jsx.snap) with `npm run test:react -- -u`.
+The 33 unit tests cover registration and the title API with an injected fetch mock. The six React tests exercise `js/react/LoginForm.jsx`. Review changes to the rendered form before regenerating its [Jest snapshot](js-tests/react/__snapshots__/LoginForm.snapshot.test.jsx.snap) with `npm run test:react -- -u`.
 
 ## Cypress E2E test
 
@@ -97,7 +110,12 @@ To open Cypress interactively:
 npm run test:e2e:open
 ```
 
-Cypress expects the application at `http://localhost:8080`. The [E2E spec](cypress/e2e/screenlog.cy.js) creates a fresh account, checks the real Quick view API response and verifies the saved watch status after a reload.
+Cypress expects the application at `http://localhost:8080`. The [E2E spec](cypress/e2e/screenlog.cy.js) runs two scenarios.
+
+1. A new user signs up and logs back in. The test compares visible Quick View fields with the real API response and checks that the saved watch status survives a reload and a new session.
+2. One Quick View request returns a simulated HTTP 500. The next request goes to Spring Boot. The test checks that the error disappears and the film details become visible.
+
+If Cypress reports a missing binary, run `npx cypress install` and `npx cypress verify` after installing the npm dependencies. If the terminal sets `ELECTRON_RUN_AS_NODE`, run `env -u ELECTRON_RUN_AS_NODE npm run test:e2e` on macOS or Linux to clear it for that command.
 
 ## Application workflow
 
@@ -132,7 +150,7 @@ js-tests/
   react/              React component tests and Jest snapshot
 
 cypress/
-  e2e/                Cypress E2E spec
+  e2e/                Main user journey and Quick View recovery
   support/            Cypress support file (keep this directory/file)
 
 src/test/java/        JUnit and ArchUnit tests
