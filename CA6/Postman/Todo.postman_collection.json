@@ -1,0 +1,171 @@
+{
+  "info": {
+    "name": "Todo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create a task",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"  Buy a book  \"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"POST returns 201 Created and JSON\", function () {",
+              "    pm.response.to.have.status(201);",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "pm.test(\"The new task has a positive integer ID and the trimmed title\", function () {",
+              "    const task = pm.response.json();",
+              "    const submitted = JSON.parse(pm.request.body.raw);",
+              "",
+              "    pm.expect(Number.isSafeInteger(task.id), \"integer id\").to.be.true;",
+              "    pm.expect(task.id).to.be.above(0);",
+              "    pm.expect(task.title).to.equal(submitted.title.trim());",
+              "",
+              "    // Local to this run, so a later run cannot reuse an old ID.",
+              "    pm.variables.set(\"createdTask\", JSON.stringify(task));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List tasks",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"GET returns 200 OK and JSON\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "pm.test(\"Tasks have unique positive integer IDs and nonblank titles\", function () {",
+              "    const tasks = pm.response.json();",
+              "    pm.expect(tasks).to.be.an(\"array\");",
+              "    const ids = new Set();",
+              "",
+              "    tasks.forEach(function (task) {",
+              "        pm.expect(Number.isSafeInteger(task.id), \"integer id\").to.be.true;",
+              "        pm.expect(task.id).to.be.above(0);",
+              "        pm.expect(task.title).to.be.a(\"string\");",
+              "        pm.expect(task.title.trim()).not.to.be.empty;",
+              "        ids.add(task.id);",
+              "    });",
+              "    pm.expect(ids.size, \"unique IDs\").to.equal(tasks.length);",
+              "});",
+              "",
+              "// GET can also be sent on its own, including against an empty list.",
+              "const created = pm.variables.get(\"createdTask\");",
+              "if (created) {",
+              "    pm.test(\"The list contains the exact task created in this run\", function () {",
+              "        pm.expect(pm.response.json()).to.deep.include(JSON.parse(created));",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a task without a title",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"POST without a title returns 400 Bad Request and JSON\", function () {",
+              "    pm.response.to.have.status(400);",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "pm.test(\"The response explains that the title is required\", function () {",
+              "    pm.expect(pm.response.json()).to.deep.equal({ error: \"Title is required\" });",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
