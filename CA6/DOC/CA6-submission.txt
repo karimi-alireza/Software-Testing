@@ -1,0 +1,13 @@
+تست نرم افزار، تمرین ۶
+
+مخزن
+https://github.com/karimi-alireza/Software-Testing
+
+پوشهٔ تمرین
+https://github.com/karimi-alireza/Software-Testing/tree/main/CA6
+
+تاریخچهٔ تغییرات تمرین
+https://github.com/karimi-alireza/Software-Testing/commits/main/CA6/
+
+برای دریافت هش آخرین کامیتی که این تمرین را تغییر داده، از ریشهٔ مخزن به‌روز Software-Testing این دستور را اجرا کنید.
+git log -1 --format=%H origin/main -- CA6

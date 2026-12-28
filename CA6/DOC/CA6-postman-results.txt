@@ -1,0 +1,26 @@
+CA6 — Todo | Postman Desktop 12.34.0
+Local Collection Runner · 2026-12-28 · 1 iteration
+7 passed · 0 failed · 0 skipped · 0 errors
+Duration 1 s 707 ms · Average response time 78 ms
+
+Summary transcribed from the Postman Desktop results screen.
+
+Create a task
+POST http://localhost:8080/tasks   HTTP 201   225 ms
+  PASS    POST returns 201 Created and JSON
+  PASS    The new task has a positive integer ID and the trimmed title
+
+List tasks
+GET http://localhost:8080/tasks   HTTP 200   5 ms
+  PASS    GET returns 200 OK and JSON
+  PASS    Tasks have unique positive integer IDs and nonblank titles
+  PASS    The list contains the exact task created in this run
+
+Reject a task without a title
+POST http://localhost:8080/tasks   HTTP 400   3 ms
+  PASS    POST without a title returns 400 Bad Request and JSON
+  PASS    The response explains that the title is required
+
+https://github.com/karimi-alireza/Software-Testing
+b72a216a08ad6091524dbdaf4cc06c7272a6b084
+https://github.com/karimi-alireza/Software-Testing/tree/b72a216a08ad6091524dbdaf4cc06c7272a6b084/CA6

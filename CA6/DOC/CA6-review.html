@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تمرین ششم • مرور پیش از تحویل</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px 20px 60px;max-width:820px;color:#192f45;background:#f7f8f6;font:16px/2 Tahoma,Arial,sans-serif}
+article{background:white;border:1px solid #d5e0dc;border-radius:15px;padding:clamp(16px,4vw,36px)}
+header{border-top:5px solid #147565;padding-top:12px}
+h1,h2{line-height:1.55;margin:.35em 0}h1{font-size:1.7em}h2{font-size:1.17em;margin-top:1.3em}h2,small{color:#10665a}
+p{margin:.4em 0 .85em}a{color:#155a90;text-underline-offset:.2em}
+code,pre{direction:ltr;unicode-bidi:isolate;font:14px/1.6 Menlo,monospace;overflow-wrap:anywhere}
+pre{margin:6px 0;padding:10px 12px;background:#eff4f5;white-space:pre-wrap;border-radius:6px}
+summary{font-weight:bold;cursor:pointer;padding:12px 0}summary::marker{color:#147565}
+details{border-bottom:1px solid #d5e0dc}details p{color:#304f5a}details[open] summary{color:#10665a}
+table{width:100%;border-collapse:collapse;font-size:.95em}th,td{text-align:right;border-bottom:1px solid #d5e0dc;padding:8px 4px}td code{display:block;text-align:left}th{background:#eff4f5}
+@media(max-width:540px){body{font-size:14px;padding:12px 6px}code,pre{font-size:12px}article{padding:12px}}
+</style>
+<article>
+<header><small>تست نرم افزار &nbsp; / &nbsp; تمرین ۶</small>
+<h1>از کلیک روی «افزودن» تا ثبت کار</h1>
+<p>مرورگر عنوان را در درخواست <code>POST /tasks</code> می‌فرستد. سرور عنوان را اعتبارسنجی می‌کند، کار را در حافظه نگه می‌دارد و شناسه و عنوان را برمی‌گرداند. مرورگر با همین پاسخ یک ردیف می‌سازد. بعد از بازخوانی صفحه، مرورگر فهرست را دوباره از سرور می‌گیرد.</p>
+</header>
+<h2>نتیجهٔ اجرای محلی</h2>
+<p>هر ۷ بررسی در <a href="CA6-postman-results.txt">Postman Desktop</a> و در Newman موفق بودند. هر دو تست مرورگر در JUnit هم قبول شدند. شناسه‌های جدول مربوط به اجرای Newman هستند.</p>
+<table><thead><tr><th>درخواست</th><th>وضعیت</th><th>پاسخ سرور</th></tr></thead><tbody>
+<tr><td>افزودن</td><td>201</td><td><code>{"id":1,"title":"Buy a book"}</code></td></tr>
+<tr><td>فهرست</td><td>200</td><td><code>[{"id":1,"title":"Buy a book"}]</code></td></tr>
+<tr><td>بدون عنوان</td><td>400</td><td><code>{"error":"Title is required"}</code></td></tr>
+</tbody></table>
+<h2>تمرین شفاهی</h2>
+<p>اول جواب را با صدای بلند بگو، بعد برای مقایسه روی سؤال بزن.</p>
+<details><summary>۱. چرا با وجود تست API هنوز Selenium لازم است؟</summary>
+<p>ممکن است سرور درخواست را درست پردازش کند ولی دکمهٔ افزودن از صفحه حذف شده باشد. تست API همچنان قبول می‌شود. Selenium برای انجام همین کار باید دکمه را پیدا کند و روی آن کلیک کند.</p></details>
+<details><summary>۲. تفاوت ۲۰۱، ۲۰۰ و ۴۰۰ در این تمرین چیست؟</summary>
+<p>۲۰۱ یعنی سرور یک کار ساخته است. ۲۰۰ یعنی فهرست را با موفقیت برگردانده، حتی اگر خالی باشد. ۴۰۰ یعنی درخواست ارسال‌شده اشکال دارد. برای مثال، <code>{}</code> یک شیء JSON معتبر است ولی عنوان ندارد.</p></details>
+<details><summary>۳. از کجا می‌فهمیم همان کار جدید در فهرست است؟</summary>
+<p>عنوان تکراری مجاز است. اسکریپت اول شیء پاسخ شامل شناسه و عنوان را در <code>pm.variables</code> ذخیره می‌کند. در اجرای کالکشن، اسکریپت دوم با <code>deep.include</code> وجود همان شیء را بررسی می‌کند. در اجرای تکی GET فقط ساختار فهرست و وضعیت پاسخ بررسی می‌شوند.</p></details>
+<details><summary>۴. چرا بررسی متن خطا مهم است؟ آیا رد شدن درخواست ذخیره نشدن را ثابت می‌کند؟</summary>
+<p>کد ۴۰۰ می‌تواند علت دیگری داشته باشد. متن خطا نشان می‌دهد سرور مشخصاً مشکل عنوان را گزارش کرده است. برای اثبات تغییر نکردن فهرست باید داده‌ها را پیش و پس از درخواست مقایسه کنیم. این بررسی جداگانه انجام شده و جزو هفت بررسی کالکشن نیست.</p></details>
+<details><summary>۵. چطور می‌فهمیم برنامه ردیف درست را حذف کرده؟</summary>
+<p>سه کار داریم. با انتخاب «پرداخت قبض» در وسط، فقط «مطالعه درس» و «خرید میوه» باید باقی بمانند. در نسخهٔ معیوب آزمایشی، همهٔ دکمه‌ها آخرین ردیف را حذف می‌کردند. تست اولیه که آخرین کار را انتخاب می‌کرد این خطا را از دست می‌داد. تست جدید با مقایسهٔ عنوان‌ها آن را گرفت.</p></details>
+<details><summary>۶. چرا انتظار صریح بهتر از مکث ثابت است؟</summary>
+<p>کلیک و دریافت پاسخ <code>fetch</code> هم‌زمان تمام نمی‌شوند. <code>WebDriverWait</code> حداکثر پنج ثانیه برای شرطی مثل کم شدن تعداد ردیف‌ها صبر می‌کند و به محض برقراری شرط ادامه می‌دهد. سپس آزمون با مقایسهٔ فهرست، درستی حذف را می‌سنجد.</p></details>
+<details><summary>۷. چرا بعد از Refresh منتظر «خرید میوه» می‌مانیم؟</summary>
+<p>تا وقتی GET کامل نشده، فهرست صفحه خالی است. در این فاصله غیبت «پرداخت قبض» چیزی را ثابت نمی‌کند. صبر می‌کنیم آخرین کار باقی‌مانده ظاهر شود، سپس کل فهرست را می‌سنجیم. بازخوانی کمک می‌کند حذف ظاهری را از حذف ثبت‌شده در سرور تشخیص دهیم.</p></details>
+<details><summary>۸. چرا اجرای تست‌های رابط کاربری روی داده‌های Postman اثر ندارد؟</summary>
+<p>تست‌های رابط کاربری روی سرور جدا با پورت آزاد اجرا می‌شوند. هر تست خودش داده می‌سازد. <code>@DirtiesContext</code> پس از تست محیط Spring را می‌بندد و <code>@AfterEach</code> مرورگر را می‌بندد. داده‌های نمونهٔ پورت ۸۰۸۰ مستقل هستند.</p></details>
+<details><summary>۹. اگر بخواهیم تست‌ها را بیشتر کنیم، کدام حالت‌ها مفیدند؟</summary>
+<p>می‌توان برای عنوان فقط شامل فاصله، شناسهٔ ناموجود و حذف یکی از دو کار هم‌نام تست خودکار اضافه کرد. برای دو کار هم‌نام باید ردیف‌ها را با شناسهٔ <code>data-id</code> تشخیص داد. این‌ها پیشنهاد توسعه‌اند و در پنج سناریوی اصلی تعریف نشده‌اند.</p></details>
+<h2>نمایش زنده</h2>
+<p>از پوشهٔ <code>CA6</code> سرور را راه بینداز. اگر سرور روی پورت ۸۰۸۰ فعال است، این مرحله را رد کن.</p>
+<pre>./mvnw spring-boot:run</pre>
+<p>در Postman، فایل <a href="../Postman/Todo.postman_collection.json">Todo</a> را وارد کن و <bdi>Run collection</bdi> را بزن. برای اجرای محلی همان درخواست‌ها با Newman در ترمینال دوم از دستور زیر استفاده کن.</p>
+<pre>npx --yes newman@6 run Postman/Todo.postman_collection.json</pre>
+<p>برای دیدن اجرای خودکار Chrome در همان پوشه دستور زیر را اجرا کن.</p>
+<pre>./mvnw test</pre>
+<p><a href="../Report.pdf">گزارش تصویری</a> · <a href="../src/test/java/todo/TaskUiTest.java">کد Selenium</a> · <a href="../TESTING.fa.md">راهنمای اجرا</a> · <a href="CA6-Postman-Kit.zip" download>بستهٔ اجرای تمرین</a> · <a href="CA6-submission.txt">اطلاعات تحویل</a></p>
+</article></html>
